@@ -1,4 +1,5 @@
 import threading
+import traceback
 from predict import predict_no_ui_long_connection
 from toolbox import CatchException, write_results_to_file, report_execption
 
@@ -58,7 +59,7 @@ def 全项目切换英文(txt, top_p, temperature, chatbot, history, sys_prompt,
     # 第2步：尝试导入依赖，如果缺少依赖，则给出安装建议
     try:
         import openai, transformers
-    except:
+    except ImportError:
         report_execption(chatbot, history, 
             a = f"解析项目: {txt}", 
             b = f"导入软件依赖失败。使用该模块需要额外依赖，安装方法```pip install --upgrade openai transformers```。")
@@ -116,8 +117,9 @@ def 全项目切换英文(txt, top_p, temperature, chatbot, history, sys_prompt,
                 gpt_say += gpt_say_partial
             mutable_return[index] = gpt_say
         except ConnectionAbortedError as token_exceed_err:
-            print('至少一个线程任务Token溢出而失败', e)
+            print('至少一个线程任务Token溢出而失败', token_exceed_err)
         except Exception as e:
+            traceback.print_exc()
             print('至少一个线程任务意外失败', e)
 
     # 第7步：所有线程同时开始执行任务函数

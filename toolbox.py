@@ -13,7 +13,8 @@ def get_reduce_token_percent(text):
         ratio = max_limit/current_tokens
         assert ratio > 0 and ratio < 1
         return ratio, str(int(current_tokens-max_limit))
-    except:
+    except Exception as e:
+        print(f'解析Token溢出数量失败: {e}')
         return 0.5, '不详'
 
 def predict_no_ui_but_counting_down(i_say, i_say_show_user, chatbot, top_p, temperature, history=[], sys_prompt='', long_connection=True):
@@ -85,7 +86,8 @@ def write_results_to_file(history, file_name=None):
         for i, content in enumerate(history):
             try:    # 这个bug没找到触发条件，暂时先这样顶一下
                 if type(content) != str: content = str(content)
-            except:
+            except Exception as e:
+                print(f'对话记录第{i}条无法转换为文本，已跳过: {e}')
                 continue
             if i%2==0: f.write('## ')
             f.write(content)
@@ -233,23 +235,31 @@ def extract_archive(file_path, dest_dir):
     elif file_extension == '.rar':
         try:
             import rarfile
+        except ImportError:
+            print("Rar format requires additional dependencies to install")
+            return '\n\n需要安装pip install rarfile来解压rar文件'
+        try:
             with rarfile.RarFile(file_path) as rf:
                 rf.extractall(path=dest_dir)
                 print("Successfully extracted rar archive to {}".format(dest_dir))
-        except:
-            print("Rar format requires additional dependencies to install")
-            return '\n\n需要安装pip install rarfile来解压rar文件'
+        except Exception as e:
+            print(f"Failed to extract rar archive: {e}")
+            return f'\n\n解压rar文件失败: {e}'
 
     # 第三方库，需要预先pip install py7zr
     elif file_extension == '.7z':
         try:
             import py7zr
+        except ImportError:
+            print("7z format requires additional dependencies to install")
+            return '\n\n需要安装pip install py7zr来解压7z文件'
+        try:
             with py7zr.SevenZipFile(file_path, mode='r') as f:
                 f.extractall(path=dest_dir)
                 print("Successfully extracted 7z archive to {}".format(dest_dir))
-        except:
-            print("7z format requires additional dependencies to install")
-            return '\n\n需要安装pip install py7zr来解压7z文件'
+        except Exception as e:
+            print(f"Failed to extract 7z archive: {e}")
+            return f'\n\n解压7z文件失败: {e}'
     else:
         return ''
     return ''
@@ -280,8 +290,7 @@ def on_file_uploaded(files, chatbot, txt):
     if len(files) == 0: return chatbot, txt
     import shutil, os, time, glob
     from toolbox import extract_archive
-    try: shutil.rmtree('./private_upload/')
-    except: pass
+    shutil.rmtree('./private_upload/', ignore_errors=True)
     time_tag = time.strftime("%Y-%m-%d-%H-%M-%S", time.localtime())
     os.makedirs(f'private_upload/{time_tag}', exist_ok=True)
     err_msg = ''
@@ -311,7 +320,7 @@ def on_report_generated(files, chatbot):
 @lru_cache(maxsize=128)
 def read_single_conf_with_lru_cache(arg):
     try: r = getattr(importlib.import_module('config_private'), arg)
-    except: r = getattr(importlib.import_module('config'), arg)
+    except (ModuleNotFoundError, AttributeError): r = getattr(importlib.import_module('config'), arg)
     # 在读取API_KEY时，检查一下是不是忘了改config
     if arg=='API_KEY':
         # 正确的 API_KEY 是 "sk-" + 48 位大小写字母数字的组合

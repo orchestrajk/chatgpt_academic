@@ -126,7 +126,7 @@ def 批量总结PDF文档pdfminer(txt, top_p, temperature, chatbot, history, sys
     # 尝试导入依赖，如果缺少依赖，则给出安装建议
     try:
         import pdfminer, bs4
-    except:
+    except ImportError:
         report_execption(chatbot, history, 
             a = f"解析项目: {txt}", 
             b = f"导入软件依赖失败。使用该模块需要额外依赖，安装方法```pip install --upgrade pdfminer beautifulsoup4```。")
