@@ -38,6 +38,22 @@ def get_full_error(chunk, stream_response):
             break
     return chunk
 
+def post_with_retry(headers, payload, stream, timeout):
+    """
+        向openai发送请求，请求超时时自动重试，重试过MAX_RETRY次后抛出TimeoutError。
+    """
+    retry = 0
+    while True:
+        try:
+            return requests.post(API_URL, headers=headers, proxies=proxies,
+                                 json=payload, stream=stream, timeout=timeout)
+        except requests.exceptions.ReadTimeout:
+            retry += 1
+            traceback.print_exc()
+            if retry > MAX_RETRY: raise TimeoutError
+            if MAX_RETRY!=0: print(f'请求超时，正在重试 ({retry}/{MAX_RETRY}) ……')
+
+
 def predict_no_ui(inputs, top_p, temperature, history=[], sys_prompt=""):
     """
         发送至chatGPT，等待回复，一次性完成，不显示中间过程。
@@ -51,17 +67,7 @@ def predict_no_ui(inputs, top_p, temperature, history=[], sys_prompt=""):
     """
     headers, payload = generate_payload(inputs, top_p, temperature, history, system_prompt=sys_prompt, stream=False)
 
-    retry = 0
-    while True:
-        try:
-            # make a POST request to the API endpoint, stream=False
-            response = requests.post(API_URL, headers=headers, proxies=proxies,
-                                    json=payload, stream=False, timeout=TIMEOUT_SECONDS*2); break
-        except requests.exceptions.ReadTimeout as e:
-            retry += 1
-            traceback.print_exc()
-            if retry > MAX_RETRY: raise TimeoutError
-            if MAX_RETRY!=0: print(f'请求超时，正在重试 ({retry}/{MAX_RETRY}) ……')
+    response = post_with_retry(headers, payload, stream=False, timeout=TIMEOUT_SECONDS*2)
 
     try:
         result = json.loads(response.text)["choices"][0]["message"]["content"]
@@ -78,17 +84,7 @@ def predict_no_ui_long_connection(inputs, top_p, temperature, history=[], sys_pr
     """
     headers, payload = generate_payload(inputs, top_p, temperature, history, system_prompt=sys_prompt, stream=True)
 
-    retry = 0
-    while True:
-        try:
-            # make a POST request to the API endpoint, stream=False
-            response = requests.post(API_URL, headers=headers, proxies=proxies,
-                                    json=payload, stream=True, timeout=TIMEOUT_SECONDS); break
-        except requests.exceptions.ReadTimeout as e:
-            retry += 1
-            traceback.print_exc()
-            if retry > MAX_RETRY: raise TimeoutError
-            if MAX_RETRY!=0: print(f'请求超时，正在重试 ({retry}/{MAX_RETRY}) ……')
+    response = post_with_retry(headers, payload, stream=True, timeout=TIMEOUT_SECONDS)
 
     stream_response =  response.iter_lines()
     result = ''
