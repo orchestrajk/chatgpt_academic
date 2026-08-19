@@ -1,5 +1,5 @@
 from predict import predict_no_ui
-from toolbox import CatchException, report_execption, write_results_to_file, predict_no_ui_but_counting_down
+from toolbox import CatchException, report_execption, write_results_to_file, predict_no_ui_but_counting_down, validate_local_path
 
 fast_debug = False
 
@@ -132,9 +132,8 @@ def 批量总结PDF文档pdfminer(txt, top_p, temperature, chatbot, history, sys
             b = f"导入软件依赖失败。使用该模块需要额外依赖，安装方法```pip install --upgrade pdfminer beautifulsoup4```。")
         yield chatbot, history, '正常'
         return
-    if os.path.exists(txt):
-        project_folder = txt
-    else:
+    project_folder = validate_local_path(txt)
+    if project_folder is None:
         if txt == "": txt = '空空如也的输入栏'
         report_execption(chatbot, history, a = f"解析项目: {txt}", b = f"找不到本地项目或无权访问: {txt}")
         yield chatbot, history, '正常'

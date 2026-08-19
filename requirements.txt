@@ -1,7 +1,7 @@
-gradio>=3.23
-requests[socks]
+gradio>=3.23,<4
+requests[socks]>=2.31.0
 mdtex2html
-Markdown
+Markdown>=3.4.1
 latex2mathml
 openai
 transformers

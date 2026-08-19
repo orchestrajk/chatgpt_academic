@@ -1,4 +1,4 @@
-import markdown, mdtex2html, threading, importlib, traceback, importlib, inspect, re
+import markdown, mdtex2html, threading, importlib, traceback, importlib, inspect, re, os, logging
 from show_math import convert as convert_math
 from functools import wraps, lru_cache
 
@@ -114,11 +114,15 @@ def CatchException(f):
         except Exception as e:
             from check_proxy import check_proxy
             from toolbox import get_conf
-            proxies, = get_conf('proxies')
-            tb_str = '```\n' + traceback.format_exc() + '```'
+            proxies, show_traceback = get_conf('proxies', 'SHOW_ERROR_TRACEBACK')
+            logging.error('插件调度异常\n' + traceback.format_exc())
+            if show_traceback:
+                detail = '```\n' + traceback.format_exc() + '```'
+            else:
+                detail = f'`{type(e).__name__}`，详细堆栈已记录到本地日志 ./gpt_log/chat_secrets.log'
             if len(chatbot) == 0: chatbot.append(["插件调度异常","异常原因"])
-            chatbot[-1] = (chatbot[-1][0], f"[Local Message] 实验性函数调用出错: \n\n{tb_str} \n\n当前代理可用性: \n\n{check_proxy(proxies)}")
-            yield chatbot, history, f'异常 {e}'
+            chatbot[-1] = (chatbot[-1][0], f"[Local Message] 实验性函数调用出错: \n\n{detail} \n\n当前代理可用性: \n\n{check_proxy(proxies)}")
+            yield chatbot, history, '异常'
     return decorated
 
 def HotReload(f):
@@ -210,6 +214,36 @@ def find_free_port():
         return s.getsockname()[1]
 
 
+def is_inside_directory(path, directory):
+    """
+        判断 path 是否位于 directory 之内（已解析符号链接）。
+    """
+    directory = os.path.realpath(directory)
+    path = os.path.realpath(path)
+    return os.path.commonpath([directory, path]) == directory
+
+
+def validate_local_path(txt):
+    """
+        校验用户在输入框中给出的本地路径，防止路径穿越（如 ../../etc 或 C:\\Users）。
+        只允许访问本项目目录以及 config 中 PLUGIN_PATH_WHITELIST 列出的目录。
+        合法时返回规范化后的路径，否则返回 None。
+    """
+    from toolbox import get_conf
+    if not isinstance(txt, str) or txt.strip() == '': return None
+    candidate = os.path.abspath(os.path.expanduser(txt.strip()))
+    if not os.path.exists(candidate): return None
+    whitelist, = get_conf('PLUGIN_PATH_WHITELIST')
+    allowed_roots = [os.getcwd()] + [os.path.abspath(os.path.expanduser(p)) for p in (whitelist or [])]
+    for root in allowed_roots:
+        try:
+            if is_inside_directory(candidate, root): return candidate
+        except ValueError:
+            continue    # 不同盘符(Windows)，commonpath会报错
+    logging.warning(f'拒绝访问允许范围之外的路径: {candidate}')
+    return None
+
+
 def extract_archive(file_path, dest_dir):
     import zipfile
     import tarfile
@@ -217,15 +251,27 @@ def extract_archive(file_path, dest_dir):
     # Get the file extension of the input file
     file_extension = os.path.splitext(file_path)[1]
 
+    def is_safe_member(member_name):
+        # 防止压缩包内的绝对路径或 ../ 把文件写到 dest_dir 之外（zip slip）
+        target = os.path.normpath(os.path.join(dest_dir, member_name))
+        return os.path.commonpath([os.path.abspath(dest_dir), os.path.abspath(target)]) == os.path.abspath(dest_dir)
+
     # Extract the archive based on its extension
     if file_extension == '.zip':
         with zipfile.ZipFile(file_path, 'r') as zipobj:
-            zipobj.extractall(path=dest_dir)
+            safe_members = [m for m in zipobj.namelist() if is_safe_member(m)]
+            if len(safe_members) != len(zipobj.namelist()):
+                print("Skipped unsafe path(s) in zip archive {}".format(file_path))
+            zipobj.extractall(path=dest_dir, members=safe_members)
             print("Successfully extracted zip archive to {}".format(dest_dir))
 
     elif file_extension in ['.tar', '.gz', '.bz2']:
         with tarfile.open(file_path, 'r:*') as tarobj:
-            tarobj.extractall(path=dest_dir)
+            safe_members = [m for m in tarobj.getmembers()
+                            if is_safe_member(m.name) and not (m.issym() or m.islnk())]
+            if len(safe_members) != len(tarobj.getmembers()):
+                print("Skipped unsafe path(s) or link(s) in tar archive {}".format(file_path))
+            tarobj.extractall(path=dest_dir, members=safe_members)
             print("Successfully extracted tar archive to {}".format(dest_dir))
 
     # 第三方库，需要预先pip install rarfile
@@ -308,16 +354,23 @@ def on_report_generated(files, chatbot):
     chatbot.append(['汇总报告如何远程获取？', '汇总报告已经添加到右侧“文件上传区”（可能处于折叠状态），请查收。'])
     return report_files, chatbot
 
+# 这些配置项是字符串，可以用同名环境变量覆盖（其余配置项是字典/列表/数字，不适合从环境变量读取）
+ENV_OVERRIDABLE_CONF = ('API_KEY', 'API_URL', 'LLM_MODEL')
+
 @lru_cache(maxsize=128)
 def read_single_conf_with_lru_cache(arg):
-    try: r = getattr(importlib.import_module('config_private'), arg)
-    except: r = getattr(importlib.import_module('config'), arg)
+    # 优先使用环境变量，避免把密钥写在代码里（如 export API_KEY=sk-xxx）
+    if arg in ENV_OVERRIDABLE_CONF and os.environ.get(arg, '') != '':
+        r = os.environ[arg]
+    else:
+        try: r = getattr(importlib.import_module('config_private'), arg)
+        except: r = getattr(importlib.import_module('config'), arg)
     # 在读取API_KEY时，检查一下是不是忘了改config
     if arg=='API_KEY':
         # 正确的 API_KEY 是 "sk-" + 48 位大小写字母数字的组合
         API_MATCH = re.match(r"sk-[a-zA-Z0-9]{48}$", r)
         if API_MATCH:
-            print(f"[API_KEY] 您的 API_KEY 是: {r[:15]}*** API_KEY 导入成功")
+            print("[API_KEY] API_KEY 导入成功 (sk-***)")
         else:
             assert False, "正确的 API_KEY 是 'sk-' + '48 位大小写字母数字' 的组合，请在config文件中修改API密钥, 添加海外代理之后再运行。" + \
                         "（如果您刚更新过代码，请确保旧版config_private文件中没有遗留任何新增键值）"

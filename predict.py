@@ -197,9 +197,14 @@ def predict(inputs, top_p, temperature, chatbot=[], history=[], system_prompt=''
                         chatbot[-1] = (chatbot[-1][0], "[Local Message] You exceeded your current quota. OpenAI以账户额度不足为由，拒绝服务.")
                     else:
                         from toolbox import regular_txt_to_markdown
-                        tb_str = '```\n' + traceback.format_exc() + '```'
-                        chatbot[-1] = (chatbot[-1][0], f"[Local Message] 异常 \n\n{tb_str} \n\n{regular_txt_to_markdown(chunk.decode()[4:])}")
-                    yield chatbot, history, "Json异常" + error_msg
+                        logging.error('predict异常\n' + traceback.format_exc())
+                        SHOW_ERROR_TRACEBACK, = get_conf('SHOW_ERROR_TRACEBACK')
+                        if SHOW_ERROR_TRACEBACK:
+                            detail = '```\n' + traceback.format_exc() + '```' + f'\n\n{regular_txt_to_markdown(chunk.decode()[4:])}'
+                        else:
+                            detail = f'`{type(e).__name__}`，详细堆栈已记录到本地日志 ./gpt_log/chat_secrets.log'
+                        chatbot[-1] = (chatbot[-1][0], f"[Local Message] 异常 \n\n{detail}")
+                    yield chatbot, history, "Json异常"
                     return
 
 def generate_payload(inputs, top_p, temperature, history, system_prompt, stream):
