@@ -23,7 +23,7 @@ def convert(mdtex, extensions=[], splitParagraphs=True):
         result = convert(parts[0], extensions, splitParagraphs=False)+'\n'
         try:
             result += '<div class="blockformula">'+tex2mathml(parts[1])+'</div>\n'
-        except:
+        except Exception:
             result += '<div class="blockformula">'+convError+'</div>'
         if len(parts)==3:
             result += convert(parts[2], extensions, splitParagraphs=False)
@@ -36,7 +36,7 @@ def convert(mdtex, extensions=[], splitParagraphs=True):
         found = True
         try:
             mathml = tex2mathml(parts[1])
-        except:
+        except Exception:
             mathml = convError
         if parts[0].endswith('\n\n') or parts[0]=='': # make sure textblock starts before formula!
             parts[0]=parts[0]+'&#x200b;'
@@ -53,7 +53,7 @@ def convert(mdtex, extensions=[], splitParagraphs=True):
         parts = re.split(r'\\\]', parts[1], 1)
         try:
             result += '<div class="blockformula">'+tex2mathml(parts[0])+'</div>\n'
-        except:
+        except Exception:
             result += '<div class="blockformula">'+convError+'</div>'
         if len(parts)==2:
             result += convert(parts[1], extensions, splitParagraphs=False)
@@ -67,7 +67,7 @@ def convert(mdtex, extensions=[], splitParagraphs=True):
         subp = re.split(r'\\\)', parts[1], 1)
         try:
             mathml = tex2mathml(subp[0])
-        except:
+        except Exception:
             mathml = convError
         if parts[0].endswith('\n\n') or parts[0]=='': # make sure textblock starts before formula!
             parts[0]=parts[0]+'&#x200b;'

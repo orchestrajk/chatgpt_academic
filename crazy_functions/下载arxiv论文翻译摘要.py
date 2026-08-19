@@ -1,6 +1,6 @@
 from predict import predict_no_ui
 from toolbox import CatchException, report_execption, write_results_to_file, predict_no_ui_but_counting_down, get_conf
-import re, requests, unicodedata, os
+import re, requests, unicodedata, os, traceback
 
 def download_arxiv_(url_pdf):
     if 'arxiv.org' not in url_pdf:
@@ -92,18 +92,19 @@ def get_name(_url_):
         other_details['year'] = year
         abstract = bs.find_all(class_='abstract mathjax')[0].text
         other_details['abstract'] = abstract
-    except:
+    except Exception as e:
         other_details['year'] = ''
-        print('年份获取失败')
+        other_details['abstract'] = ''
+        print('年份、摘要获取失败', e)
 
     # get author
     try:
         authors = bs.find_all(class_='authors')[0].text
         authors = authors.split('Authors:')[1]
         other_details['authors'] = authors
-    except:
+    except Exception as e:
         other_details['authors'] = ''
-        print('authors获取失败')
+        print('authors获取失败', e)
 
     # get comment
     try:
@@ -116,9 +117,9 @@ def get_name(_url_):
             other_details['comment'] = real_comment
         else:
             other_details['comment'] = ''
-    except:
+    except Exception as e:
         other_details['comment'] = ''
-        print('年份获取失败')
+        print('comment获取失败', e)
 
     title_str = BeautifulSoup(
         res.text, 'html.parser').find('title').contents[0]
@@ -145,7 +146,7 @@ def 下载arxiv论文并翻译摘要(txt, top_p, temperature, chatbot, history, 
     # 尝试导入依赖，如果缺少依赖，则给出安装建议
     try:
         import pdfminer, bs4
-    except:
+    except ImportError:
         report_execption(chatbot, history, 
             a = f"解析项目: {txt}", 
             b = f"导入软件依赖失败。使用该模块需要额外依赖，安装方法```pip install --upgrade pdfminer beautifulsoup4```。")
@@ -158,10 +159,11 @@ def 下载arxiv论文并翻译摘要(txt, top_p, temperature, chatbot, history, 
     # 提取摘要，下载PDF文档
     try:
         pdf_path, info = download_arxiv_(txt)
-    except:
+    except Exception as e:
+        traceback.print_exc()
         report_execption(chatbot, history, 
             a = f"解析项目: {txt}", 
-            b = f"下载pdf文件未成功")
+            b = f"下载pdf文件未成功: {e}")
         yield chatbot, history, '正常'
         return
     

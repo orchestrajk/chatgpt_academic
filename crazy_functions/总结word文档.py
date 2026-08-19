@@ -91,7 +91,7 @@ def 总结word文档(txt, top_p, temperature, chatbot, history, systemPromptTxt,
     # 尝试导入依赖，如果缺少依赖，则给出安装建议
     try:
         from docx import Document
-    except:
+    except ImportError:
         report_execption(chatbot, history,
                          a=f"解析项目: {txt}",
                          b=f"导入软件依赖失败。使用该模块需要额外依赖，安装方法```pip install --upgrade python-docx pywin32```。")

@@ -34,7 +34,10 @@ def get_full_error(chunk, stream_response):
     while True:
         try:
             chunk += next(stream_response)
-        except:
+        except StopIteration:
+            break
+        except Exception as e:
+            logging.error(f'获取报错信息时发生二次错误: {e}')
             break
     return chunk
 
@@ -149,12 +152,13 @@ def predict(inputs, top_p, temperature, chatbot=[], history=[], system_prompt=''
             # make a POST request to the API endpoint, stream=True
             response = requests.post(API_URL, headers=headers, proxies=proxies,
                                     json=payload, stream=True, timeout=TIMEOUT_SECONDS);break
-        except:
+        except requests.exceptions.RequestException as e:
             retry += 1
+            traceback.print_exc()
             chatbot[-1] = ((chatbot[-1][0], timeout_bot_msg))
             retry_msg = f"，正在重试 ({retry}/{MAX_RETRY}) ……" if MAX_RETRY > 0 else ""
             yield chatbot, history, "请求超时"+retry_msg
-            if retry > MAX_RETRY: raise TimeoutError
+            if retry > MAX_RETRY: raise TimeoutError from e
 
     gpt_replying_buffer = ""
     

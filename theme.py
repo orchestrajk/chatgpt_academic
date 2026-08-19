@@ -77,8 +77,8 @@ def adjust_theme():
             button_cancel_text_color=color_er.c600,
             button_cancel_text_color_dark="white",
         )
-    except: 
-        set_theme = None; print('gradio版本较旧, 不能自定义字体和颜色')
+    except Exception as e:
+        set_theme = None; print(f'gradio版本较旧, 不能自定义字体和颜色: {e}')
     return set_theme
 
 advanced_css = """

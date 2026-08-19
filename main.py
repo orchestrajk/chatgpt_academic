@@ -19,7 +19,7 @@ description =  """代码开源和更新[地址🚀](https://github.com/binary-hu
 import logging
 os.makedirs("gpt_log", exist_ok=True)
 try:logging.basicConfig(filename="gpt_log/chat_secrets.log", level=logging.INFO, encoding="utf-8")
-except:logging.basicConfig(filename="gpt_log/chat_secrets.log", level=logging.INFO)
+except ValueError:logging.basicConfig(filename="gpt_log/chat_secrets.log", level=logging.INFO)  # python 3.9 以下不支持 encoding 参数
 print("所有问询记录将自动保存在本地目录./gpt_log/chat_secrets.log, 请注意自我隐私保护哦！")
 
 # 一些普通功能模块
