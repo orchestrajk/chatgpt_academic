@@ -37,6 +37,8 @@ def download_arxiv_(url_pdf):
         .replace('\n', '')\
         .replace('  ', ' ')\
         .replace('  ', ' ')
+    # 标题来自远端网页，不能直接当作文件名使用，否则可能被用来穿越目录
+    title_str = os.path.basename(title_str.replace('\\', '/')).lstrip('.') or 'arxiv_paper.pdf'
 
     requests_pdf_url = url_pdf
     file_path = download_dir+title_str

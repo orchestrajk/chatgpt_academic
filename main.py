@@ -4,12 +4,17 @@ from predict import predict
 from toolbox import format_io, find_free_port, on_file_uploaded, on_report_generated, get_conf
 
 # 建议您复制一个config_private.py放自己的秘密, 如API和代理网址, 避免不小心传github被别人看到
-proxies, WEB_PORT, LLM_MODEL, CONCURRENT_COUNT, AUTHENTICATION, CHATBOT_HEIGHT = \
-    get_conf('proxies', 'WEB_PORT', 'LLM_MODEL', 'CONCURRENT_COUNT', 'AUTHENTICATION', 'CHATBOT_HEIGHT')
+proxies, WEB_PORT, LLM_MODEL, CONCURRENT_COUNT, AUTHENTICATION, CHATBOT_HEIGHT, SERVER_NAME, PUBLIC_SHARE = \
+    get_conf('proxies', 'WEB_PORT', 'LLM_MODEL', 'CONCURRENT_COUNT', 'AUTHENTICATION', 'CHATBOT_HEIGHT', 'SERVER_NAME', 'PUBLIC_SHARE')
 
 # 如果WEB_PORT是-1, 则随机选取WEB端口
 PORT = find_free_port() if WEB_PORT <= 0 else WEB_PORT
 if not AUTHENTICATION: AUTHENTICATION = None
+
+# 未配置登录验证时，不应当把服务暴露给其他人：任何人都可以消耗您的API_KEY，并通过函数插件读取本机文件
+if AUTHENTICATION is None and (PUBLIC_SHARE or SERVER_NAME not in ('127.0.0.1', 'localhost')):
+    print('[WARNING] 您正在无登录验证的情况下对外暴露本服务(SERVER_NAME=%s, PUBLIC_SHARE=%s)。' % (SERVER_NAME, PUBLIC_SHARE) +
+          '请在config中配置AUTHENTICATION，否则任何人都能使用您的API_KEY并读取本机文件。')
 
 initial_prompt = "Serve me as a writing and programming assistant."
 title_html = "<h1 align=\"center\">ChatGPT 学术优化</h1>"
@@ -144,4 +149,4 @@ def auto_opentab_delay():
 
 auto_opentab_delay()
 demo.title = "ChatGPT 学术优化"
-demo.queue(concurrency_count=CONCURRENT_COUNT).launch(server_name="0.0.0.0", share=True, server_port=PORT, auth=AUTHENTICATION)
+demo.queue(concurrency_count=CONCURRENT_COUNT).launch(server_name=SERVER_NAME, share=PUBLIC_SHARE, server_port=PORT, auth=AUTHENTICATION)

@@ -114,6 +114,13 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
+### 4.1 安全须知（重要）
+
+- 默认只监听本机 `127.0.0.1`，且不生成gradio公网share链接。如需让局域网/公网访问，请在config中修改 `SERVER_NAME = "0.0.0.0"` 或 `PUBLIC_SHARE = True`，**并且务必同时配置 `AUTHENTICATION`**，否则任何访问者都能消耗您的API_KEY、读取本机文件。
+- 函数插件从input区读取的本地路径，默认只允许访问本项目所在目录（含上传目录`private_upload`）。若要分析其它位置的项目，请把该目录加入config中的 `PLUGIN_PATH_WHITELIST`，例如 `PLUGIN_PATH_WHITELIST = ["/home/me/my_projects"]`。
+- `API_KEY`、`API_URL`、`LLM_MODEL` 支持用同名环境变量覆盖（如 `export API_KEY=sk-xxx`），推荐用环境变量或不受git管控的`config_private.py`保存密钥，不要把密钥提交到仓库。
+- 所有问询内容会明文写入 `./gpt_log/chat_secrets.log`，请注意该目录的访问权限。
+
 ### 5. 测试实验性功能
 ```
 - 测试C++项目头文件分析

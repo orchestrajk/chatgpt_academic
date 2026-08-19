@@ -30,6 +30,13 @@ TIMEOUT_SECONDS = 25
 # 网页的端口, -1代表随机端口
 WEB_PORT = -1
 
+# 网页服务监听的地址。"127.0.0.1"只允许本机访问（推荐）；"0.0.0.0"允许局域网/公网访问，此时务必配置AUTHENTICATION
+SERVER_NAME = "127.0.0.1"
+
+# 是否通过gradio的公网隧道(share链接)把服务暴露到互联网上。
+# 警告：开启后任何拿到链接的人都能使用您的API_KEY，并能通过函数插件读取本机文件，请务必同时配置AUTHENTICATION
+PUBLIC_SHARE = False
+
 # 如果OpenAI不响应（网络卡顿、代理失败、KEY失效），重试的次数限制
 MAX_RETRY = 2
 
@@ -44,3 +51,10 @@ CONCURRENT_COUNT = 100
 
 # 设置用户名和密码（相关功能不稳定，与gradio版本和网络都相关，如果本地使用不建议加这个）
 AUTHENTICATION = [] # [("username", "password"), ("username2", "password2"), ...]
+
+# 函数插件读取本地文件时，允许访问的额外目录（绝对路径）。默认只允许访问本项目所在目录（含上传目录private_upload）
+# 例如 PLUGIN_PATH_WHITELIST = ["/home/me/my_projects"]
+PLUGIN_PATH_WHITELIST = []
+
+# 是否把完整的报错堆栈显示在网页上。开启会泄漏本机路径等信息，仅调试时使用，堆栈始终会写入gpt_log日志
+SHOW_ERROR_TRACEBACK = False
