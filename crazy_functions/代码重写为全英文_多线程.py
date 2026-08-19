@@ -1,53 +1,8 @@
 import threading
 from predict import predict_no_ui_long_connection
-from toolbox import CatchException, write_results_to_file, report_execption
-
-def extract_code_block_carefully(txt):
-    splitted = txt.split('```')
-    n_code_block_seg = len(splitted) - 1
-    if n_code_block_seg <= 1: return txt
-    # 剩下的情况都开头除去 ``` 结尾除去一次 ```
-    txt_out = '```'.join(splitted[1:-1])
-    return txt_out
-
-def breakdown_txt_to_satisfy_token_limit(txt, limit, must_break_at_empty_line=True):
-    from transformers import GPT2TokenizerFast
-    tokenizer = GPT2TokenizerFast.from_pretrained("gpt2")
-    get_token_cnt = lambda txt: len(tokenizer(txt)["input_ids"])
-    def cut(txt_tocut, must_break_at_empty_line): # 递归
-        if get_token_cnt(txt_tocut) <= limit:
-            return [txt_tocut]
-        else:
-            lines = txt_tocut.split('\n')
-            estimated_line_cut = limit / get_token_cnt(txt_tocut)  * len(lines)
-            estimated_line_cut = int(estimated_line_cut)
-            for cnt in reversed(range(estimated_line_cut)):
-                if must_break_at_empty_line: 
-                    if lines[cnt] != "": continue
-                print(cnt)
-                prev = "\n".join(lines[:cnt])
-                post = "\n".join(lines[cnt:])
-                if get_token_cnt(prev) < limit: break
-            if cnt == 0:
-                print('what the f?')
-                raise RuntimeError("存在一行极长的文本！")
-            print(len(post))
-            # 列表递归接龙
-            result = [prev]
-            result.extend(cut(post, must_break_at_empty_line))
-            return result
-    try:
-        return cut(txt, must_break_at_empty_line=True)
-    except RuntimeError:
-        return cut(txt, must_break_at_empty_line=False)
-
-
-def break_txt_into_half_at_some_linebreak(txt):
-    lines = txt.split('\n')
-    n_lines = len(lines)
-    pre = lines[:(n_lines//2)]
-    post = lines[(n_lines//2):]
-    return "\n".join(pre), "\n".join(post)
+from toolbox import CatchException
+from crazy_functions.crazy_utils import (breakdown_txt_to_satisfy_token_limit, check_dependencies,
+                                        extract_code_block_carefully, write_history_to_file_and_notify)
 
 
 @CatchException
@@ -56,17 +11,11 @@ def 全项目切换英文(txt, top_p, temperature, chatbot, history, sys_prompt,
     history = []
 
     # 第2步：尝试导入依赖，如果缺少依赖，则给出安装建议
-    try:
-        import openai, transformers
-    except:
-        report_execption(chatbot, history, 
-            a = f"解析项目: {txt}", 
-            b = f"导入软件依赖失败。使用该模块需要额外依赖，安装方法```pip install --upgrade openai transformers```。")
-        yield chatbot, history, '正常'
-        return
+    if not (yield from check_dependencies(chatbot, history, txt, ['openai', 'transformers'],
+                                          'openai transformers')): return
 
     # 第3步：集合文件
-    import time, glob, os, shutil, re, openai
+    import time, glob, os, shutil
     os.makedirs('gpt_log/generated_english_version', exist_ok=True)
     os.makedirs('gpt_log/generated_english_version/crazy_functions', exist_ok=True)
     file_manifest = [f for f in glob.glob('./*.py') if ('test_project' not in f) and ('gpt_log' not in f)] + \
@@ -163,6 +112,4 @@ def 全项目切换英文(txt, top_p, temperature, chatbot, history, sys_prompt,
         time.sleep(1)
 
     # 第10步：备份一个文件
-    res = write_results_to_file(history)
-    chatbot.append(("生成一份任务执行报告", res))
-    yield chatbot, history, '正常'
+    yield from write_history_to_file_and_notify(chatbot, history, question="生成一份任务执行报告")

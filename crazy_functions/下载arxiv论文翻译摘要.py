@@ -1,6 +1,7 @@
-from predict import predict_no_ui
-from toolbox import CatchException, report_execption, write_results_to_file, predict_no_ui_but_counting_down, get_conf
-import re, requests, unicodedata, os
+from toolbox import CatchException, report_execption, get_conf
+from crazy_functions.crazy_utils import (announce_plugin_info, check_dependencies, request_gpt_and_update_ui,
+                                        sanitize_filename, write_history_to_file_and_notify)
+import re, requests, os
 
 def download_arxiv_(url_pdf):
     if 'arxiv.org' not in url_pdf:
@@ -31,12 +32,7 @@ def download_arxiv_(url_pdf):
     download_dir = './gpt_log/arxiv/'
     os.makedirs(download_dir, exist_ok=True)
 
-    title_str = title.replace('?', '？')\
-        .replace(':', '：')\
-        .replace('\"', '“')\
-        .replace('\n', '')\
-        .replace('  ', ' ')\
-        .replace('  ', ' ')
+    title_str = sanitize_filename(title)
 
     requests_pdf_url = url_pdf
     file_path = download_dir+title_str
@@ -54,13 +50,7 @@ def download_arxiv_(url_pdf):
     # print('输出下载命令：','aria2c -o \"%s\" %s'%(title_str,url_pdf))
     # subprocess.call('aria2c --all-proxy=\"172.18.116.150:11084\" -o \"%s\" %s'%(download_dir+title_str,url_pdf), shell=True)
 
-    x = "%s  %s %s.bib" % (paper_id, other_info['year'], other_info['authors'])
-    x = x.replace('?', '？')\
-        .replace(':', '：')\
-        .replace('\"', '“')\
-        .replace('\n', '')\
-        .replace('  ', ' ')\
-        .replace('  ', ' ')
+    x = sanitize_filename("%s  %s %s.bib" % (paper_id, other_info['year'], other_info['authors']))
     return './gpt_log/arxiv/'+title_str, other_info
 
 
@@ -135,22 +125,13 @@ def get_name(_url_):
 def 下载arxiv论文并翻译摘要(txt, top_p, temperature, chatbot, history, systemPromptTxt, WEB_PORT):
 
     CRAZY_FUNCTION_INFO = "下载arxiv论文并翻译摘要，函数插件作者[binary-husky]。正在提取摘要并下载PDF文档……"
-    import glob
-    import os
 
     # 基本信息：功能、贡献者
-    chatbot.append(["函数插件功能？", CRAZY_FUNCTION_INFO])
-    yield chatbot, history, '正常'
+    yield from announce_plugin_info(chatbot, history, CRAZY_FUNCTION_INFO)
 
     # 尝试导入依赖，如果缺少依赖，则给出安装建议
-    try:
-        import pdfminer, bs4
-    except:
-        report_execption(chatbot, history, 
-            a = f"解析项目: {txt}", 
-            b = f"导入软件依赖失败。使用该模块需要额外依赖，安装方法```pip install --upgrade pdfminer beautifulsoup4```。")
-        yield chatbot, history, '正常'
-        return
+    if not (yield from check_dependencies(chatbot, history, txt, ['pdfminer', 'bs4'],
+                                          'pdfminer beautifulsoup4')): return
 
     # 清空历史，以免输入溢出
     history = []
@@ -168,19 +149,11 @@ def 下载arxiv论文并翻译摘要(txt, top_p, temperature, chatbot, history, 
     # 翻译摘要等
     i_say =            f"请你阅读以下学术论文相关的材料，提取摘要，翻译为中文。材料如下：{str(info)}"
     i_say_show_user =  f'请你阅读以下学术论文相关的材料，提取摘要，翻译为中文。论文：{pdf_path}'
-    chatbot.append((i_say_show_user, "[Local Message] waiting gpt response."))
-    yield chatbot, history, '正常'
-    msg = '正常'
-    # ** gpt request **
-    gpt_say = yield from predict_no_ui_but_counting_down(i_say, i_say_show_user, chatbot, top_p, temperature, history=[])   # 带超时倒计时
-    chatbot[-1] = (i_say_show_user, gpt_say)
-    history.append(i_say_show_user); history.append(gpt_say)
-    yield chatbot, history, msg
+    yield from request_gpt_and_update_ui(i_say, i_say_show_user, chatbot, history, top_p, temperature)
+
     # 写入文件
     import shutil
     # 重置文件的创建时间
     shutil.copyfile(pdf_path, f'./gpt_log/{os.path.basename(pdf_path)}'); os.remove(pdf_path)
-    res = write_results_to_file(history)
-    chatbot.append(("完成了吗？", res + "\n\nPDF文件也已经下载"))
-    yield chatbot, history, msg
+    yield from write_history_to_file_and_notify(chatbot, history, extra_note="\n\nPDF文件也已经下载")
 
